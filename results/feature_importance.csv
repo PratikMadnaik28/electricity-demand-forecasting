@@ -1,0 +1,14 @@
+feature,importance
+demand_lag_24h,0.571
+is_weekend,0.107
+hour_of_day,0.064
+demand_lag_168h,0.06
+demand_lag_48h,0.055
+day_of_week,0.043
+max_demand_prev_day,0.02
+avg_demand_prev_day,0.017
+is_holiday,0.015
+holiday_yesterday,0.015
+day_of_year,0.013
+balancing_authority,0.01
+holiday_last_week,0.009
