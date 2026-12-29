@@ -24,6 +24,10 @@ TEST_START = 202607
 # Demand inputs are divided by the operator's average over the previous week,
 # so one model can learn from both large and small operators.
 SCALE = "avg_demand_prev_week"
+
+# An EIA forecast far outside this range of last week's average is bad data
+# (New York's drops almost to zero in November 2026), so treat it as missing.
+EIA_VALID_RANGE = (0.4, 2.5)
 DEMAND_INPUTS = [
     "demand_lag_24h",
     "demand_lag_48h",
@@ -61,6 +65,17 @@ def load_features() -> pd.DataFrame:
     rows = client.query(f"SELECT * FROM `{TABLE_ID}`").result()
     df = rows.to_arrow(create_bqstorage_client=False).to_pandas()
     return df.sort_values(["utc_time", "balancing_authority"]).reset_index(drop=True)
+
+
+def remove_bad_eia_forecasts(df: pd.DataFrame) -> pd.DataFrame:
+    ratio = df["eia_forecast_mw"] / df[SCALE]
+    bad = ratio.notna() & ~ratio.between(*EIA_VALID_RANGE)
+    in_test = bad & (df["year_month"] >= TEST_START)
+    print(f"Bad EIA forecasts ignored: {bad.sum():,} hours, {in_test.sum():,} in the test period")
+    if in_test.any():
+        print(df.loc[in_test, "balancing_authority"].value_counts().to_string(header=False))
+    df["eia_forecast_mw"] = df["eia_forecast_mw"].mask(bad)
+    return df
 
 
 def make_inputs(df: pd.DataFrame) -> pd.DataFrame:
@@ -123,7 +138,7 @@ def evaluate(test: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
-    df = load_features()
+    df = remove_bad_eia_forecasts(load_features())
     x = make_inputs(df)
     model = train(df, x)
 
